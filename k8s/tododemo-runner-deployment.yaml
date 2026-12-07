@@ -1,0 +1,71 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: tododemo-runner
+    purpose: github-actions-runner
+  name: tododemo-runner
+  namespace: ci
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: tododemo-runner
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      labels:
+        app: tododemo-runner
+    spec:
+      containers:
+      - env:
+        - name: GITHUB_PAT
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: tododemo-github-pat
+        - name: GITHUB_REPO
+          value: qpmstudio/TodoDemo
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/actions-runner:2.338.2-py3
+        imagePullPolicy: Always
+        name: runner
+        resources:
+          limits:
+            cpu: '2'
+            memory: 2Gi
+          requests:
+            cpu: 500m
+            memory: 512Mi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - curl -fsS --max-time 10 ${HTTP_PROXY:+-x "$HTTP_PROXY"} https://api.github.com/zen
+              | grep -q .
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: ci-runner
+      serviceAccountName: ci-runner
+      terminationGracePeriodSeconds: 30
