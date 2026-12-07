@@ -22,4 +22,4 @@
   - 中断窗口内 GitHub 侧 0 次 run，未造成作业丢失或队列挤压。
 - **暴露的缺陷与改进**：
   - 假绿问题：`github-runner`、`tododemo-runner`、`paidia-runner` 缺乏连通性探针，断网时仍维持 1/1 Running。
-  - 改进：增加经 HTTP_PROXY 打 GitHub zen 接口的 readinessProbe，并在 `gate_check.sh` 增加第二类连通性检查。
+  - 改进：增加经 HTTP_PROXY 探 github.com 连通性的 readinessProbe，并在 `gate_check.sh` 增加第二类连通性检查。
