@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: paidia-runner
+    purpose: github-actions-runner
+  name: paidia-runner
+  namespace: ci
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: paidia-runner
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: '2026-11-25T16:54:16Z'
+      labels:
+        app: paidia-runner
+    spec:
+      containers:
+      - env:
+        - name: GITHUB_PAT
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: paidia-github-pat
+        - name: GITHUB_REPO
+          value: qpmstudio/paidia
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/paidia-runner:2.338.2-godot4.7.2-node22
+        imagePullPolicy: Always
+        name: runner
+        resources:
+          limits:
+            cpu: '2'
+            memory: 3Gi
+          requests:
+            cpu: 500m
+            memory: 1Gi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /home/runner/_work
+          name: work
+        - mountPath: /home/runner/_diag
+          name: diag
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f "[R]unner.Listener" >/dev/null && curl -fsS --max-time 8 ${HTTP_PROXY:+-x
+              "$HTTP_PROXY"} -o /dev/null https://github.com/robots.txt
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: paidia-ci
+      serviceAccountName: paidia-ci
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - emptyDir: {}
+        name: work
+      - emptyDir: {}
+        name: diag

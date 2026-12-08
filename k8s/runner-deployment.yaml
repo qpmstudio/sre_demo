@@ -4,35 +4,72 @@ metadata:
   name: github-runner
   namespace: ci
 spec:
+  progressDeadlineSeconds: 600
   replicas: 1
+  revisionHistoryLimit: 10
   selector:
-    matchLabels: { app: github-runner }
+    matchLabels:
+      app: github-runner
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
   template:
     metadata:
-      labels: { app: github-runner }
+      annotations:
+        kubectl.kubernetes.io/restartedAt: '2026-11-20T01:39:07Z'
+      labels:
+        app: github-runner
     spec:
-      serviceAccountName: ci-runner
-      hostname: github-runner
       containers:
-        - name: runner
-          image: 192.168.3.49:30500/actions-runner:latest
-          imagePullPolicy: Always
-          env:
-            - name: GITHUB_PAT
-              valueFrom:
-                secretKeyRef: { name: github-pat, key: token }
-            - name: GITHUB_REPO
-              value: qpmstudio/sre_demo
-            - name: HTTP_PROXY
-              value: http://192.168.3.155:7890
-            - name: HTTPS_PROXY
-              value: http://192.168.3.155:7890
-            - name: NO_PROXY
-              value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
-          resources:
-            requests:
-              cpu: "500m"
-              memory: 512Mi
-            limits:
-              memory: 2Gi
-              cpu: "2"
+      - env:
+        - name: GITHUB_PAT
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: github-pat
+        - name: GITHUB_REPO
+          value: qpmstudio/sre_demo
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/actions-runner:latest
+        imagePullPolicy: Always
+        name: runner
+        resources:
+          limits:
+            cpu: '2'
+            memory: 2Gi
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /home/runner/_diag
+          name: diag-persist
+        - mountPath: /home/runner/_work
+          name: diag-persist
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f "[R]unner.Listener" >/dev/null && curl -fsS --max-time 8 ${HTTP_PROXY:+-x
+              "$HTTP_PROXY"} -o /dev/null https://github.com/robots.txt
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      serviceAccount: ci-runner
+      serviceAccountName: ci-runner
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - emptyDir: {}
+        name: diag-persist
