@@ -1,0 +1,167 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: angind-runner-android
+    purpose: github-actions-runner-android
+  name: angind-runner-android
+  namespace: ci
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: angind-runner-android
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        app: angind-runner-android
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - /var/lib/runner/run.sh
+        env:
+        - name: RUNNER_ALLOW_RUNASROOT
+          value: '1'
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        - name: JAVA_HOME
+          value: /opt/android-jdk
+        - name: ANDROID_HOME
+          value: /opt/android-sdk
+        - name: ANDROID_SDK_ROOT
+          value: /opt/android-sdk
+        - name: GRADLE_USER_HOME
+          value: /opt/gradle-home
+        image: 192.168.3.49:30500/actions-runner:2.338.2-py312
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f '[R]unner.Listener' >/dev/null
+          failureThreshold: 3
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 1
+        name: runner
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f "[R]unner.Listener" >/dev/null && curl -fsS --max-time 8 ${HTTP_PROXY:+-x
+              "$HTTP_PROXY"} -o /dev/null https://github.com/robots.txt
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+        resources:
+          limits:
+            cpu: '3'
+            memory: 4Gi
+          requests:
+            cpu: 500m
+            memory: 1Gi
+        startupProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - test -e /var/lib/runner/.runner_migrated || test -e /var/lib/runner/.runner
+          failureThreshold: 60
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 1
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/lib/runner
+          name: runner-home
+        - mountPath: /opt/android-jdk
+          name: android-jdk
+          readOnly: true
+        - mountPath: /opt/android-sdk
+          name: android-sdk
+          readOnly: true
+        - mountPath: /opt/gradle-8.9
+          name: gradle-dist
+          readOnly: true
+        - mountPath: /opt/gradle-home
+          name: gradle-home
+        workingDir: /var/lib/runner
+      dnsPolicy: ClusterFirst
+      initContainers:
+      - command:
+        - /bin/bash
+        - /etc/angind/entrypoint-init.sh
+        env:
+        - name: GITHUB_PAT
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: github-pat
+        - name: GITHUB_REPO
+          value: qpmstudio/angind
+        - name: RUNNER_NAME
+          value: local-angind-runner-android
+        - name: RUNNER_LABELS
+          value: angind-android
+        - name: RUNNER_ALLOW_RUNASROOT
+          value: '1'
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/actions-runner:2.338.2-py312
+        imagePullPolicy: IfNotPresent
+        name: register
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /var/lib/runner
+          name: runner-home
+        - mountPath: /etc/angind
+          name: init-script
+          readOnly: true
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext: {}
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - emptyDir:
+          sizeLimit: 8Gi
+        name: runner-home
+      - configMap:
+          defaultMode: 493
+          name: angind-runner-init
+        name: init-script
+      - hostPath:
+          path: /home/qpm/.dsh/bot/workspace/agents/sre/android/jdk
+          type: Directory
+        name: android-jdk
+      - hostPath:
+          path: /home/qpm/.dsh/bot/workspace/agents/sre/android/sdk
+          type: Directory
+        name: android-sdk
+      - hostPath:
+          path: /home/qpm/.dsh/bot/workspace/agents/sre/android/gradle/gradle-8.9
+          type: Directory
+        name: gradle-dist
+      - hostPath:
+          path: /home/qpm/.dsh/bot/workspace/agents/sre/android/gradle-home-ci
+          type: Directory
+        name: gradle-home

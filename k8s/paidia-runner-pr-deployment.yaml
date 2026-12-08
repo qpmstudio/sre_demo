@@ -1,0 +1,138 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  labels:
+    app: paidia-runner-pr
+    purpose: github-actions-runner
+  name: paidia-runner-pr
+  namespace: ci
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app: paidia-runner-pr
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      annotations:
+        kubectl.kubernetes.io/restartedAt: '2026-12-04T14:10:00Z'
+        sre/change: idempotent init (.runner_migrated) + probes (2026-12-04)
+      labels:
+        app: paidia-runner-pr
+    spec:
+      automountServiceAccountToken: false
+      containers:
+      - command:
+        - /opt/pr-ci/entrypoint-run.sh
+        env:
+        - name: GODOT_BIN
+          value: /opt/pr-ci-rel/godot/godot
+        - name: GODOT_EXPORT_TEMPLATES
+          value: /opt/pr-ci-rel/export_templates
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/paidia-runner:2.338.2-godot4.7.2-node22-prci
+        imagePullPolicy: Always
+        livenessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f '[R]unner.Listener' >/dev/null
+          failureThreshold: 3
+          periodSeconds: 30
+          successThreshold: 1
+          timeoutSeconds: 5
+        name: runner
+        readinessProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - pgrep -f "[R]unner.Listener" >/dev/null && curl -fsS --max-time 8 ${HTTP_PROXY:+-x
+              "$HTTP_PROXY"} -o /dev/null https://github.com/robots.txt
+          initialDelaySeconds: 10
+          periodSeconds: 15
+          timeoutSeconds: 10
+          failureThreshold: 3
+          successThreshold: 1
+        resources:
+          limits:
+            cpu: '2'
+            memory: 3Gi
+          requests:
+            cpu: 250m
+            memory: 512Mi
+        startupProbe:
+          exec:
+            command:
+            - /bin/bash
+            - -c
+            - test -e /home/prci/runner/.runner_migrated || test -e /home/prci/runner/.runner
+          failureThreshold: 60
+          periodSeconds: 5
+          successThreshold: 1
+          timeoutSeconds: 5
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /home/prci/runner
+          name: runner-home
+      dnsPolicy: ClusterFirst
+      initContainers:
+      - command:
+        - /bin/bash
+        - /etc/pr-ci/entrypoint-init.sh
+        env:
+        - name: GITHUB_PAT
+          valueFrom:
+            secretKeyRef:
+              key: token
+              name: paidia-github-pat
+        - name: GITHUB_REPO
+          value: qpmstudio/paidia
+        - name: RUNNER_NAME
+          value: local-paidia-runner-pr
+        - name: HTTP_PROXY
+          value: http://192.168.3.155:7890
+        - name: HTTPS_PROXY
+          value: http://192.168.3.155:7890
+        - name: NO_PROXY
+          value: 192.168.3.49,localhost,127.0.0.1,.svc,.cluster.local
+        image: 192.168.3.49:30500/paidia-runner:2.338.2-godot4.7.2-node22-prci
+        imagePullPolicy: Always
+        name: register
+        resources: {}
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /home/prci/runner
+          name: runner-home
+        - mountPath: /etc/pr-ci
+          name: init-script
+          readOnly: true
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroup: 1002
+        runAsGroup: 1002
+        runAsNonRoot: true
+        runAsUser: 1002
+      serviceAccount: default
+      serviceAccountName: default
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - configMap:
+          defaultMode: 493
+          name: paidia-runner-pr-init
+        name: init-script
+      - emptyDir:
+          sizeLimit: 8Gi
+        name: runner-home

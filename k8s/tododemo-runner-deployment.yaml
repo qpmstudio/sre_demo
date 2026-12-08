@@ -55,8 +55,8 @@ spec:
             command:
             - /bin/bash
             - -c
-            - curl -fsS --max-time 8 ${HTTP_PROXY:+-x "$HTTP_PROXY"} -o /dev/null
-              https://github.com/robots.txt
+            - pgrep -f "[R]unner.Listener" >/dev/null && curl -fsS --max-time 8 ${HTTP_PROXY:+-x
+              "$HTTP_PROXY"} -o /dev/null https://github.com/robots.txt
           initialDelaySeconds: 10
           periodSeconds: 15
           timeoutSeconds: 10
