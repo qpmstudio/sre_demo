@@ -24,3 +24,7 @@
   - 假绿问题：`github-runner`、`tododemo-runner`、`paidia-runner` 缺乏连通性探针，断网时仍维持 1/1 Running。
   - 假红问题：`angind-runner`、`angind-runner-android`、`paidia-runner-pr` 的探针以「最新 diag 日志含 `Listening for Jobs`」为判据，上游 2026-12-07T18:08Z 改日志格式后该字符串消失，`paidia-runner-pr` 连续 4889 次 Unhealthy、Deployment 0/1，而 runner 在 GitHub 侧 `online`。
   - 改进：六个 runner 统一为一条 readinessProbe —— `pgrep Runner.Listener` + 经 HTTP_PROXY 探 `https://github.com/robots.txt`；删掉日志字符串判据；`gate_check.sh` 增加第二类连通性检查。
+
+## INC-20261206-01 后续跟踪
+
+- INC-20261206-01 后续：eof 1.41/h/runner，三连期望 3395h（独立性待验证）。
