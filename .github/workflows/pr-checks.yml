@@ -1,0 +1,44 @@
+name: PR Checks
+
+on: pull_request
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install shellcheck and yamllint
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck yamllint
+
+      - name: bash -n (parse every shell script)
+        run: |
+          mapfile -t files < <(git ls-files '*.sh')
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no shell scripts found"
+            exit 1
+          fi
+          printf 'checking: %s\n' "${files[@]}"
+          for f in "${files[@]}"; do
+            bash -n "$f"
+          done
+
+      - name: shellcheck (warnings fail the job)
+        run: |
+          mapfile -t files < <(git ls-files '*.sh')
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no shell scripts found"
+            exit 1
+          fi
+          shellcheck -S warning "${files[@]}"
+
+      - name: yamllint (relaxed)
+        run: |
+          ls k8s/*.yaml
+          yamllint -d relaxed k8s/*.yaml
