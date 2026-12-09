@@ -20,7 +20,7 @@ if [ ! -s "$OUT" ]; then
   echo "start=$(date -u +%FT%TZ) deploys=\"$DEPLOYS\" count=$COUNT interval=${INTERVAL}s" >&2
 fi
 
-for i in $(seq 1 "$COUNT"); do
+for _ in $(seq 1 "$COUNT"); do
   round=$(date -u +%Y%m%dT%H%M%SZ)
   pids=()
   for d in $DEPLOYS; do
