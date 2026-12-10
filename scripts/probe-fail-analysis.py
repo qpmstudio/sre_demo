@@ -39,8 +39,8 @@ print("per_pod:", dict(per_pod) or "none")
 if bad_rounds:
     print("\n-- rounds with >=2 failures --")
     for k in sorted(bad_rounds):
-        fl = sorted(x for x in bad_rounds[k] if x["rc"] != "0")
-        print(k, "|", " ; ".join(f'{x["ts"]} {x["pod"]} rc={x["rc"]}' for x in bad_rounds[k] if x["rc"] != "0"))
+        fl = sorted((x for x in bad_rounds[k] if x["rc"] != "0"), key=lambda x: x["ts"])
+        print(k, "|", " ; ".join(f'{x["ts"]} {x["pod"]} rc={x["rc"]}' for x in fl))
         secs = Counter(x["ts"][:19] for x in fl)
         dup = {s: c for s, c in secs.items() if c >= 2}
         if dup:
