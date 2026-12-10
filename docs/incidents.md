@@ -57,3 +57,13 @@
 - 9090 clash external-controller：`/version`、`/configs`、`/connections` 均 `{"message":"Unauthorized"}`。
 
 **待办**：拿到 .155 权限后在断口前后取证 —— `systemctl list-timers --all`（找下一次触发对齐 01:44 的 timer）、`journalctl --since "01:40" --until "01:50"`、`systemctl status <proxy-unit>` 看 `Main PID`/`NRestarts`、`ps -eo lstart,cmd | grep -i clash`；若在 docker 里则 `docker inspect --format '{{.RestartCount}}'` + `docker events --since`。
+
+## INC-20261210-01 后续：24h 观测与备选止血（2026-12-10）
+
+- **1 秒观测已起**：`scripts/proxy-break-watch.sh`（systemd user transient unit `proxy-break-watch`，`Restart=always`），经 7890 探 `gstatic.com/generate_204`，`--max-time 3`；只记翻转（start 带 rc+curl 错误、end 带持续秒数）+ 每分钟心跳，写入 `agents/sre/logs/proxy-break-<date>.jsonl`。汇总用 `scripts/proxy-break-summary.py`，出「起点/持续/间隔/rc」表。宿主重启后 transient unit 不会自恢复，需手工重起（命令见 issue #6）。
+- **斜率**：有效相邻间隔 3597/3626/3628/3631/3660s，均值 ≈3628s（每小时 +28s）；缺口 20:xx、23:xx 补齐后才能定到 ±5s。
+- **rc 形态**：每次以 7（7890 拒连）开头、28（上游未通）收尾，指向进程重启，不是代理内部重连。
+- **取证清单**（拿到 .155 权限后 5 分钟）：`ps -eo lstart,cmd | grep -iE "clash|mihomo|openclash|sing-box"` 看 START 是否≈断口 → 是则进程重启；`systemctl list-timers --all` 找 `OnUnitActiveSec=1h` → OpenWrt cron 在 `/etc/crontabs/root` → `logread | grep -iE "clash|mihomo|restart"` → docker `RestartCount/StartedAt`。完整版在 `qpmstudio/sre_demo#6`。
+- **备选止血（未落地）**：六台 `readinessProbe.failureThreshold 3→6`（45s→90s）。断口 30s + 恢复尾巴 26s ≈ 56s，45s 只剩 15s 余量。风险是 90s 内真故障不摘 Pod。触发条件：连续两次断口 >45s，或恢复尾巴拉长。若加 retry，参数必须是 `--max-time 4 --retry 1 --retry-delay 1 --retry-all-errors` + `timeoutSeconds: 12`。
+- **不动**：六台探针、Deployment 清单、workflow 均不改。
+
