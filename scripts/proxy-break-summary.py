@@ -28,11 +28,29 @@ def load(paths):
                 if not line:
                     continue
                 try:
-                    rows.append(json.loads(line))
+                    r = json.loads(line)
                 except json.JSONDecodeError:
                     continue
+                r["_src"] = os.path.basename(p)
+                rows.append(r)
     rows.sort(key=lambda r: r.get("ts", ""))
     return rows
+
+
+def file_ranges(rows):
+    """每个输入文件的实际起止，防止「一个文件装两天」冒充 24h。"""
+    by = {}
+    for r in rows:
+        by.setdefault(r.get("_src", "?"), []).append(r.get("ts", ""))
+    print("| 文件 | 行数 | 起 | 止 | 跨度 |")
+    print("|---|---|---|---|---|")
+    for name in sorted(by):
+        ts = sorted(t for t in by[name] if t)
+        if not ts:
+            continue
+        span = int((parse(ts[-1]) - parse(ts[0])).total_seconds())
+        print(f"| {name} | {len(by[name])} | {ts[0]} | {ts[-1]} | {span}s |")
+    print()
 
 
 def episodes(rows):
@@ -61,6 +79,7 @@ def main():
         print("no proxy-break-*.jsonl found")
         return 1
     rows = load(files)
+    file_ranges(rows)
     eps = episodes(rows)
     print(f"files={len(files)} rows={len(rows)} episodes={len(eps)}")
     print()
