@@ -1,3 +1,4 @@
+#!/bin/bash
 # Android 工具链环境：路径相对本文件所在目录推导，避免硬编码用户名/宿主路径。
 # 用法：source 本文件，或用 -- 由 start-emulator-limited.sh 自动 source。
 _TOOLS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
