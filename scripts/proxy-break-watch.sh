@@ -9,13 +9,22 @@ PROXY=${PROXY:-192.168.3.155:7890}
 URL=${URL:-http://www.gstatic.com/generate_204}
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../logs"
 mkdir -p "$DIR"
-OUT="$DIR/proxy-break-$(date -u +%Y%m%d).jsonl"
+OUT=""
 prev=ok
 start_epoch=0
 hb=0
-echo "{\"t\":\"boot\",\"ts\":\"$(date -u +%FT%TZ)\",\"proxy\":\"$PROXY\"}" >> "$OUT"
+first=1
 while :; do
   ts=$(date -u +%FT%TZ)
+  # 每次迭代重算输出文件，跨 UTC 零点自动轮转
+  base="$DIR/proxy-break-$(date -u +%Y%m%d)"
+  if [ "$OUT" != "$base.jsonl" ]; then
+    OUT="$base.jsonl"
+    if [ "$first" = 1 ]; then
+      echo "{\"t\":\"boot\",\"ts\":\"$ts\",\"proxy\":\"$PROXY\"}" >> "$OUT"
+      first=0
+    fi
+  fi
   err=$(curl -s -o /dev/null --max-time 3 -x "http://$PROXY" "$URL" 2>&1); rc=$?
   if [ $rc -ne 0 ]; then
     if [ "$prev" = ok ]; then
