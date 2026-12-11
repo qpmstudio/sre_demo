@@ -67,3 +67,9 @@
 - **备选止血（未落地）**：六台 `readinessProbe.failureThreshold 3→6`（45s→90s）。断口 30s + 恢复尾巴 26s ≈ 56s，45s 只剩 15s 余量。风险是 90s 内真故障不摘 Pod。触发条件：连续两次断口 >45s，或恢复尾巴拉长。若加 retry，参数必须是 `--max-time 4 --retry 1 --retry-delay 1 --retry-all-errors` + `timeoutSeconds: 12`。
 - **不动**：六台探针、Deployment 清单、workflow 均不改。
 
+## INC-20261210-01 更正：轮转 bug 与 rc7 口径（2026-12-11）
+
+- `proxy-break-watch.sh` 原先只在启动时计算输出文件名，跨 UTC 零点后继续写前一天文件，导致 `proxy-break-20261210.jsonl` 混入 900 行 12-11 数据。已改为循环内逐次重算，并以 fake-date 注入验证 23:59:58→00:00:01 正确换文件；混入数据按 `ts` 拆回（1465 + 901 = 2366 行）。
+- summary 增加每文件实际起止表，避免「一个文件装两天」。
+- 口径更正：含 rc7 的簇 16 个；另有 6 轮只有 rc28、无 rc7。「每小时一次重启」是基于 16 轮 rc7 推断，rc28-only 轮次需 .155 侧 `ps -eo lstart` 才能区分重启与上游抖动。
+
