@@ -84,10 +84,10 @@ def main():
         span_h = (parse(ts_all[-1]) - parse(ts_all[0])).total_seconds() / 3600
         start = ts_all[0][:16] + "Z"
         end = ts_all[-1][:16] + "Z"
-        if span_h >= 23.0:
+        if 23.0 <= span_h <= 26.0:
             print(f"# 断口表 · 24h（{start} ~ {end}，窗口 24h）")
         else:
-            print(f"# 断口表 · 覆盖 {span_h:.1f}h（{start} ~ {end}，样本不足 24h）")
+            print(f"# 断口表 · 覆盖 {span_h:.1f}h（{start} ~ {end}）")
         print()
     file_ranges(rows)
     eps = episodes(rows)
