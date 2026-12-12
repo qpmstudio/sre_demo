@@ -79,6 +79,16 @@ def main():
         print("no proxy-break-*.jsonl found")
         return 1
     rows = load(files)
+    ts_all = sorted(r["ts"] for r in rows if r.get("ts"))
+    if ts_all:
+        span_h = (parse(ts_all[-1]) - parse(ts_all[0])).total_seconds() / 3600
+        start = ts_all[0][:16] + "Z"
+        end = ts_all[-1][:16] + "Z"
+        if span_h <= 24:
+            print(f"# 断口表 · 24h（{start} ~ {end}，实测 {span_h:.1f}h）")
+        else:
+            print(f"# 断口表 · 覆盖 {span_h:.1f}h（{start} ~ {end}）")
+        print()
     file_ranges(rows)
     eps = episodes(rows)
     print(f"files={len(files)} rows={len(rows)} episodes={len(eps)}")
