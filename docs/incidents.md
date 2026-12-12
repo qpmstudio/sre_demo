@@ -73,3 +73,11 @@
 - summary 增加每文件实际起止表，避免「一个文件装两天」。
 - 口径更正：含 rc7 的簇 16 个；另有 6 轮只有 rc28、无 rc7。「每小时一次重启」是基于 16 轮 rc7 推断，rc28-only 轮次需 .155 侧 `ps -eo lstart` 才能区分重启与上游抖动。
 
+## INC-20261210-01 零点重启说明（2026-12-12）
+
+- **00:00:37Z 的 stop/start 是 SRE 手动执行，不是脚本**：为加载 `boot` 标记补丁，旧 bash 进程已把脚本读进内存，改文件不重启不生效。`NRestarts=0`、`ExecMainStartTimestamp=00:00:37Z`、单实例、父进程 `systemd[1283]`。
+- **相位基准在 00:00:37Z 重置一次**；随后 00:04–00:05 为验证重启脚本又重启 3 次（其中一次 start 失败，unit 停机 15s 后恢复），`jsonl` 中共 4 条 `{"t":"restart"}` 标记。
+- **覆盖缺口**：00:03:58–00:04:13（15s）、00:04:47–00:05:05（18s）、00:05:34–00:05:49（15s）；其余心跳连续（最长 100s，含重启本身）。
+- **watcher 自 00:05Z 起改为持久 user unit**：`~/.config/systemd/user/proxy-break-watch.service`（`Restart=always`、`RestartSec=5`、固定 `WorkingDirectory`），已 `enable --now`，宿主重启可自起（需 linger）。仓库副本在 `systemd/proxy-break-watch.service`。
+- **重启流程固化**：`scripts/proxy-break-restart.sh "<原因>"` —— stop → 等进程归零 → `reset-failed` → start → 校验单实例 → 写 `{"t":"restart"}` 与 `logs/proxy-break-restarts.log`。以后不要直接 `systemctl restart`，否则相位重置不留痕。
+
