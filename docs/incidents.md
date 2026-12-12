@@ -81,3 +81,8 @@
 - **watcher 自 00:05Z 起改为持久 user unit**：`~/.config/systemd/user/proxy-break-watch.service`（`Restart=always`、`RestartSec=5`、固定 `WorkingDirectory`），已 `enable --now`，宿主重启可自起（需 linger）。仓库副本在 `systemd/proxy-break-watch.service`。
 - **重启流程固化**：`scripts/proxy-break-restart.sh "<原因>"` —— stop → 等进程归零 → `reset-failed` → start → 校验单实例 → 写 `{"t":"restart"}` 与 `logs/proxy-break-restarts.log`。以后不要直接 `systemctl restart`，否则相位重置不留痕。
 
+
+### 待办
+
+- [x] 00:00:37Z 的 stop/start 起因：**已确认是 SRE 手动**（为加载 `boot` 标记补丁，理由见本节首条），不是脚本、不是 cron，因此不进 `NRestarts` 计数。无需再查。
+- [ ] 若以后再现「`NRestarts=0` 且时间不在 `restart` 标记里」的重启，按 `logs/proxy-break-restarts.log` + 父进程/`journalctl -u proxy-break-watch` 排查；判定标准：正常重启必有一行 `reason=... by=sre`。
