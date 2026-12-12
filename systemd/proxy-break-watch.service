@@ -1,0 +1,12 @@
+[Unit]
+Description=Proxy 7890 break watcher (1s)
+
+[Service]
+Type=simple
+WorkingDirectory=/home/qpm/.dsh/bot/workspace/agents/sre
+ExecStart=/bin/bash /home/qpm/.dsh/bot/workspace/agents/sre/scripts/proxy-break-watch.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
