@@ -20,10 +20,8 @@ while :; do
   base="$DIR/proxy-break-$(date -u +%Y%m%d)"
   if [ "$OUT" != "$base.jsonl" ]; then
     OUT="$base.jsonl"
-    if [ "$first" = 1 ]; then
-      echo "{\"t\":\"boot\",\"ts\":\"$ts\",\"proxy\":\"$PROXY\"}" >> "$OUT"
-      first=0
-    fi
+    echo "{\"t\":\"boot\",\"ts\":\"$ts\",\"proxy\":\"$PROXY\"}" >> "$OUT"
+    first=0
   fi
   err=$(curl -s -o /dev/null --max-time 3 -x "http://$PROXY" "$URL" 2>&1); rc=$?
   if [ $rc -ne 0 ]; then
